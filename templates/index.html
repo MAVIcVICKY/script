@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Course Builder — PDF to AI Course</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<div class="container">
+    <!-- HEADER -->
+    <header class="header">
+        <div class="logo">
+            <div class="logo-icon">🪄</div>
+            <div>
+                <h1>CourseAI Prime</h1>
+                <p class="tagline">Next-Gen PDF to Course Intelligence</p>
+            </div>
+        </div>
+    </header>
+
+    <!-- UPLOAD ZONE -->
+    <div id="uploadSection">
+        <div class="drop-zone" id="dropZone">
+            <div class="drop-icon">
+                <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                    <polyline points="17 8 12 3 7 8"/>
+                    <line x1="12" y1="3" x2="12" y2="15"/>
+                </svg>
+            </div>
+            <h2>Drop your PDF here</h2>
+            <p>or click to browse</p>
+            <input type="file" id="fileInput" accept=".pdf" hidden>
+        </div>
+        <div class="file-info" id="fileInfo" style="display:none;">
+            <span class="file-icon">📄</span>
+            <span id="fileName"></span>
+            <span id="fileSize"></span>
+        </div>
+        <div class="engine-selector" id="engineSelector" style="display:none;">
+            <label>Extraction Engine:</label>
+            <div class="radio-group">
+                <label class="radio-label">
+                    <input type="radio" name="engine" value="tesseract" checked>
+                    <span>Tesseract OCR (Fast)</span>
+                </label>
+                <label class="radio-label">
+                    <input type="radio" name="engine" value="gemini">
+                    <span>Gemini Vision AI (High Quality)</span>
+                </label>
+            </div>
+        </div>
+        <button class="btn-start" id="startBtn" style="display:none;">
+            <span class="btn-icon">🚀</span> Start Processing
+        </button>
+    </div>
+
+    <!-- PROCESSING SECTION -->
+    <div id="processSection" style="display:none;">
+        <!-- Current Stage -->
+        <div class="stage-card">
+            <div class="stage-header">
+                <div class="pulse-dot"></div>
+                <span id="currentStage">Initializing...</span>
+            </div>
+            
+            <!-- Progress Bar -->
+            <div class="progress-bar-container">
+                <div class="progress-bar" id="progressBar" style="width: 0%"></div>
+            </div>
+            <p class="progress-text" id="progressText">Preparing...</p>
+        </div>
+
+        <!-- Live Log -->
+        <div class="log-card">
+            <div class="log-header">
+                <span>📋 Activity Log</span>
+                <div class="scanner-line"></div>
+            </div>
+            <div class="log-body" id="logBody"></div>
+        </div>
+    </div>
+
+    <!-- DOWNLOADS SECTION -->
+    <div id="downloadSection" style="display:none;">
+        <h2 class="section-title">📥 Downloads Ready</h2>
+
+        <!-- Stats -->
+        <div class="stats-grid" id="statsGrid" style="display:none;">
+            <div class="stat-card">
+                <span class="stat-value" id="statModules">—</span>
+                <span class="stat-label">Modules</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-value" id="statSubtopics">—</span>
+                <span class="stat-label">Subtopics</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-value" id="statSlides">—</span>
+                <span class="stat-label">Slides</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-value" id="statSpeech">—</span>
+                <span class="stat-label">Speech (mins)</span>
+            </div>
+        </div>
+
+        <!-- Download Cards -->
+        <div class="download-grid" id="downloadGrid"></div>
+
+        <!-- Process Another -->
+        <button class="btn-reset" id="resetBtn">
+            ⟲ Process Another PDF
+        </button>
+    </div>
+</div>
+
+<script>
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+const fileInfo = document.getElementById('fileInfo');
+const startBtn = document.getElementById('startBtn');
+const uploadSection = document.getElementById('uploadSection');
+const processSection = document.getElementById('processSection');
+const downloadSection = document.getElementById('downloadSection');
+
+let selectedFile = null;
+
+// --- DRAG & DROP ---
+dropZone.addEventListener('click', () => fileInput.click());
+
+dropZone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropZone.classList.add('drag-active');
+});
+
+dropZone.addEventListener('dragleave', () => {
+    dropZone.classList.remove('drag-active');
+});
+
+dropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropZone.classList.remove('drag-active');
+    const files = e.dataTransfer.files;
+    if (files.length > 0 && files[0].name.toLowerCase().endsWith('.pdf')) {
+        handleFile(files[0]);
+    }
+});
+
+fileInput.addEventListener('change', (e) => {
+    if (e.target.files.length > 0) {
+        handleFile(e.target.files[0]);
+    }
+});
+
+function handleFile(file) {
+    selectedFile = file;
+    document.getElementById('fileName').textContent = file.name;
+    document.getElementById('fileSize').textContent = `(${(file.size / 1024 / 1024).toFixed(1)} MB)`;
+    fileInfo.style.display = 'flex';
+    document.getElementById('engineSelector').style.display = 'block';
+    startBtn.style.display = 'flex';
+    dropZone.style.display = 'none';
+}
+
+// --- START PROCESSING ---
+startBtn.addEventListener('click', async () => {
+    if (!selectedFile) return;
+
+    const engine = document.querySelector('input[name="engine"]:checked').value;
+    const formData = new FormData();
+    formData.append('file', selectedFile);
+    formData.append('engine', engine);
+
+    startBtn.disabled = true;
+    startBtn.innerHTML = '<span class="spinner"></span> Uploading...';
+
+    try {
+        const res = await fetch('/upload', { method: 'POST', body: formData });
+        const data = await res.json();
+
+        if (data.error) {
+            alert(data.error);
+            startBtn.disabled = false;
+            startBtn.innerHTML = '<span class="btn-icon">🚀</span> Start Processing';
+            return;
+        }
+
+        // Switch to processing view
+        uploadSection.style.display = 'none';
+        processSection.style.display = 'block';
+
+        // Listen to SSE
+        listenProgress(data.session_id);
+    } catch (err) {
+        alert('Upload failed: ' + err.message);
+        startBtn.disabled = false;
+    }
+});
+
+// --- SSE PROGRESS ---
+function listenProgress(sessionId) {
+    const evtSource = new EventSource(`/progress/${sessionId}`);
+    const logBody = document.getElementById('logBody');
+
+    evtSource.onmessage = (event) => {
+        const msg = JSON.parse(event.data);
+
+        switch (msg.type) {
+            case 'stage':
+                document.getElementById('currentStage').textContent = msg.data;
+                addLog(msg.data, 'stage');
+                break;
+
+            case 'progress':
+                document.getElementById('progressBar').style.width = msg.data.percent + '%';
+                document.getElementById('progressText').textContent = msg.data.msg;
+                break;
+
+            case 'status':
+                addLog(msg.data, 'info');
+                break;
+
+            case 'download':
+                addDownloadCard(msg.data);
+                downloadSection.style.display = 'block';
+                addLog(`✅ Ready: ${msg.data.label}`, 'success');
+                break;
+
+            case 'stats':
+                showStats(msg.data);
+                break;
+
+            case 'error':
+                addLog(`❌ Error: ${msg.data}`, 'error');
+                document.getElementById('currentStage').textContent = '❌ Error occurred';
+                evtSource.close();
+                break;
+
+            case 'done':
+                document.getElementById('progressBar').style.width = '100%';
+                document.getElementById('progressText').textContent = 'All done!';
+                document.getElementById('currentStage').textContent = '✅ Pipeline Complete!';
+                document.querySelector('.pulse-dot').classList.add('done');
+                addLog('🎉 Pipeline complete! All downloads ready.', 'success');
+                evtSource.close();
+                break;
+        }
+
+        // Auto-scroll log
+        logBody.scrollTop = logBody.scrollHeight;
+    };
+
+    evtSource.onerror = () => {
+        evtSource.close();
+    };
+}
+
+function addLog(text, type = 'info') {
+    const logBody = document.getElementById('logBody');
+    const entry = document.createElement('div');
+    entry.className = `log-entry log-${type}`;
+
+    const time = new Date().toLocaleTimeString();
+    entry.innerHTML = `<span class="log-time">${time}</span> ${text}`;
+    logBody.appendChild(entry);
+}
+
+function addDownloadCard(data) {
+    const grid = document.getElementById('downloadGrid');
+    const card = document.createElement('a');
+    card.href = `/download/${data.file}`;
+    card.setAttribute('download', data.file);
+    card.className = 'download-card';
+    
+    let icon = '📄';
+    if (data.id === 'course_json') icon = '📦';
+    if (data.id === 'prof_script') icon = '🎙️';
+    if (data.id === 'raw_ocr') icon = '📝';
+    if (data.id === 'cleaned_ocr') icon = '🧠';
+
+    card.innerHTML = `
+        <div class="download-label"><span>${icon}</span> ${data.label}</div>
+        <div class="download-action">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            Download
+        </div>
+    `;
+    grid.appendChild(card);
+}
+
+function showStats(stats) {
+    document.getElementById('statsGrid').style.display = 'grid';
+    document.getElementById('statModules').textContent = stats.modules;
+    document.getElementById('statSubtopics').textContent = stats.subtopics;
+    document.getElementById('statSlides').textContent = stats.slides;
+    document.getElementById('statSpeech').textContent = stats.speech_mins;
+}
+
+// --- RESET ---
+document.getElementById('resetBtn').addEventListener('click', () => {
+    location.reload();
+});
+</script>
+
+</body>
+</html>
